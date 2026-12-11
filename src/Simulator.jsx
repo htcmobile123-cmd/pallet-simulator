@@ -102,6 +102,28 @@ localStorage.setItem("fix3rd_qseq", JSON.stringify({ date: today, seq }));
 return `Q${today}-${String(seq).padStart(3, "0")}`;
 }
 
+/* particle-board look: light beige base with fine wood-chip speckles */
+const PB = { base: "#D8C19C", edge: "#B8996C", line: "#8C6E45" };
+const PB_DOTS = (() => {
+let r = 7;
+const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+const cols = ["#B89868", "#C9AD82", "#E6D5B6", "#A6844F", "#EEE1C7"];
+return Array.from({ length: 70 }, () => ({
+x: rnd(), y: rnd(), r: 0.012 + rnd() * 0.028, c: cols[Math.floor(rnd() * cols.length)],
+}));
+})();
+function ParticlePattern({ id, size }) {
+return (
+<pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
+<rect width={size} height={size} fill={PB.base} />
+{PB_DOTS.map((p, i) => (
+<ellipse key={i} cx={p.x * size} cy={p.y * size} rx={p.r * size} ry={p.r * size * 0.6}
+fill={p.c} opacity="0.85" transform={`rotate(${(i * 47) % 180} ${p.x * size} ${p.y * size})`} />
+))}
+</pattern>
+);
+}
+
 let uid = 0;
 const mkLeg = ([x, y]) => ({ id: ++uid, x, y });
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -178,6 +200,66 @@ onChange={(e) => onChange(e.target.value)}
 className="rounded-lg px-2.5 py-2 outline-none w-full"
 style={{ background: T.bg, color: T.text, border: `1px solid ${T.line}`, fontFamily: sans }} />
 </label>
+);
+}
+
+/* ═══════════════ 3D VIEW (simple axonometric) ═══════════════ */
+function Pallet3D({ w, d, t, legs, maxW, maxH }) {
+// low, front-right viewpoint (like a product photo)
+const XX = 0.9, XY = -0.35, YX = 0.08, YY = 0.22, ZH = 1.0;
+const H = LEG_H + t;
+const k = Math.min(maxW / (w * XX - d * XY), maxH / (w * YX + d * YY + H * ZH));
+const ox = -d * XY * k, oy = H * ZH * k + 4;
+const P = (x, y, z) => [ox + (x * XX + y * XY) * k, oy + (x * YX + y * YY - z * ZH) * k];
+const pts = (...a) => a.map((q) => P(...q).join(",")).join(" ");
+const ell = (r) => [r * Math.hypot(XX, XY) * k, r * Math.hypot(YX, YY) * k]; // circle → ellipse radii
+
+const rTop = ell(LEG_TOP_D / 2), rCone = ell(LEG_CONE_D / 2), rBase = ell(LEG_SIZE / 2), rSock = ell(LEG_SOCKET_D / 2);
+const sorted = [...legs].sort((a, b) => (a.x * YX + a.y * YY) - (b.x * YX + b.y * YY)); // back → front
+
+return (
+<g>
+{/* ground shadow */}
+{sorted.map((l) => {
+const [gx, gy] = P(l.x, l.y, 0);
+return <ellipse key={"s" + l.id} cx={gx + 4} cy={gy + 2} rx={rBase[0] * 1.25} ry={rBase[1] * 1.4} fill="#1B2430" opacity="0.12" />;
+})}
+{/* legs */}
+{sorted.map((l) => {
+const [cx, yTop] = P(l.x, l.y, LEG_H);
+const [, yRing] = P(l.x, l.y, LEG_RING_H);
+const [, yGround] = P(l.x, l.y, 0);
+const body = `M ${cx - rTop[0]} ${yTop} L ${cx - rCone[0]} ${yRing}
+A ${rCone[0]} ${rCone[1]} 0 0 0 ${cx + rCone[0]} ${yRing}
+L ${cx + rTop[0]} ${yTop} A ${rTop[0]} ${rTop[1]} 0 0 0 ${cx - rTop[0]} ${yTop} Z`;
+const ring = `M ${cx - rCone[0]} ${yRing} L ${cx - rBase[0]} ${yGround - 1}
+A ${rBase[0]} ${rBase[1]} 0 0 0 ${cx + rBase[0]} ${yGround - 1}
+L ${cx + rCone[0]} ${yRing} A ${rCone[0]} ${rCone[1]} 0 0 1 ${cx - rCone[0]} ${yRing} Z`;
+return (
+<g key={l.id}>
+<path d={ring} fill="url(#legRing)" stroke="#0B0C0E" strokeWidth="1.2" />
+<path d={body} fill="url(#legBody)" stroke="#0B0C0E" strokeWidth="1.2" />
+</g>
+);
+})}
+{/* board: right face, front face, top */}
+<polygon points={pts([w, 0, H], [w, d, H], [w, d, LEG_H], [w, 0, LEG_H])} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1" />
+<polygon points={pts([w, 0, H], [w, d, H], [w, d, LEG_H], [w, 0, LEG_H])} fill="#5A3E1E" opacity="0.28" />
+<polygon points={pts([0, d, H], [w, d, H], [w, d, LEG_H], [0, d, LEG_H])} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1" />
+<polygon points={pts([0, d, H], [w, d, H], [w, d, LEG_H], [0, d, LEG_H])} fill="#5A3E1E" opacity="0.15" />
+<polygon points={pts([0, 0, H], [w, 0, H], [w, d, H], [0, d, H])} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1.5" strokeLinejoin="round" />
+{/* sockets seen on the board top */}
+{sorted.map((l) => {
+const [cx, cy] = P(l.x, l.y, H);
+return (
+<g key={"k" + l.id}>
+<ellipse cx={cx} cy={cy} rx={rSock[0] * 1.12} ry={rSock[1] * 1.12} fill="#2A2D33" />
+<ellipse cx={cx} cy={cy} rx={rSock[0]} ry={rSock[1]} fill="#0B0C0E" stroke="#6B717C" strokeWidth="1" />
+<ellipse cx={cx} cy={cy + rSock[1] * 0.25} rx={rSock[0] * 0.75} ry={rSock[1] * 0.6} fill="#1C1E22" />
+</g>
+);
+})}
+</g>
 );
 }
 
@@ -306,7 +388,7 @@ fill="#2A2D33" fillOpacity="0.18" stroke={ink} strokeWidth="1.3" strokeDasharray
 
 const Elevation = ({ width, positions, title, showHeightDims }) => (
 <g>
-<rect x="0" y="0" width={width} height={t * sScale} fill="#EDEFF3" stroke={ink} strokeWidth="3" />
+<rect x="0" y="0" width={width} height={t * sScale} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="2.5" />
 <line x1={-25} y1={elevH} x2={width + 25} y2={elevH}
 stroke={faintInk} strokeWidth="1.5" strokeDasharray="12 8" />
 {positions.map((p, i) => <LegSide key={i} cx={p * scale} />)}
@@ -337,6 +419,7 @@ return (
 <svg ref={svgRef} viewBox={`0 0 ${sheetW} ${sheetH}`} className="w-full rounded-xl"
 style={{ background: paper, display: "block" }}>
 <defs>
+<ParticlePattern id="pbSheet" size={26} />
 <linearGradient id="legBody" x1="0" y1="0" x2="1" y2="0">
 <stop offset="0" stopColor="#2E3136" />
 <stop offset="0.28" stopColor="#4A4E55" />
@@ -385,7 +468,7 @@ fill="none" stroke={ink} strokeWidth="2.5" />
 {/* ── BOTTOM VIEW ── */}
 <g transform={`translate(${PADX},${bvY})`}>
 <text x="0" y="-70" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">TECHNICAL DRAWING</text>
-<rect x="0" y="0" width={bvW} height={bvD} fill="none" stroke={ink} strokeWidth="3" />
+<rect x="0" y="0" width={bvW} height={bvD} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="3" />
 {legs.map((l) => (
 <g key={l.id}>
 {/* base ring (footprint) */}
@@ -476,6 +559,16 @@ stroke={ink} strokeWidth="1.5" />
 <text x="14" y="47" fontSize="22" fontWeight="600" {...F}>{v}</text>
 </g>
 ))}
+</g>
+
+{/* ── 3D VIEW (reference image) ── */}
+<g transform={`translate(${PADX + bvW + COLGAP},${bvY + 5 * 58 + 70})`}>
+<text x="0" y="-16" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">3D VIEW</text>
+<Pallet3D w={w} d={d} t={t} legs={legs}
+maxW={sheetW - PADX - (PADX + bvW + COLGAP)} maxH={bvD - 5 * 58 - 110} />
+<text x="0" y={bvD - 5 * 58 - 70} fontSize="13" fill={faintInk} fontFamily={mono}>
+* Illustration for reference only
+</text>
 </g>
 
 {/* ── FRONT / SIDE VIEWS ── */}
@@ -576,6 +669,42 @@ const [legs, setLegs] = useState(PRESETS[5](1100, 1100).map(mkLeg));
 const [cursor, setCursor] = useState(null);
 const [flash, setFlash] = useState(null);
 const svgRef = useRef(null);
+
+/* ── saved layouts (stored in this browser) ── */
+const SAVE_KEY = "fix3rd_saved_layouts";
+const readSaved = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "[]"); } catch { return []; } };
+const [saved, setSaved] = useState(readSaved);
+const [saveName, setSaveName] = useState("");
+const [savedMsg, setSavedMsg] = useState("");
+const writeSaved = (list) => {
+setSaved(list);
+try { localStorage.setItem(SAVE_KEY, JSON.stringify(list)); } catch { /* storage full or blocked */ }
+};
+const saveLayout = () => {
+const name = saveName.trim() || company.trim() || `Layout ${new Date().toLocaleString()}`;
+const entry = {
+id: Date.now(), name, savedAt: new Date().toISOString(),
+w, d, legs: legs.map(({ x, y }) => ({ x, y })),
+boardPrice, legPrice, profit, moqIn, shipping, shipCost,
+company, address, contact, preparedBy,
+};
+// same name → overwrite
+writeSaved([entry, ...saved.filter((s) => s.name !== name)]);
+setSaveName("");
+setSavedMsg(`Saved "${name}"`);
+setTimeout(() => setSavedMsg(""), 2500);
+};
+const loadLayout = (e) => {
+setW(e.w); setD(e.d); setWIn(String(e.w)); setDIn(String(e.d));
+setLegs(e.legs.map((l) => mkLeg([l.x, l.y])));
+setSelectedId(null);
+setBoardPrice(e.boardPrice); setLegPrice(e.legPrice); setProfit(e.profit);
+setMoqIn(e.moqIn); setShipping(e.shipping); setShipCost(e.shipCost);
+setCompany(e.company); setAddress(e.address); setContact(e.contact); setPreparedBy(e.preparedBy);
+setSavedMsg(`Loaded "${e.name}"`);
+setTimeout(() => setSavedMsg(""), 2500);
+};
+const deleteLayout = (id) => writeSaved(saved.filter((s) => s.id !== id));
 
 const applySize = () => {
 const nw = clamp(Math.round(num(wIn)) || 1100, MIN_W, MAX_W);
@@ -793,6 +922,7 @@ onPointerCancel={handlePointerUp}
 onMouseLeave={() => setCursor(null)}
 onClick={handleClick}>
 <defs>
+<ParticlePattern id="pbEditor" size={45} />
 <radialGradient id="edLegFoot" cx="0.4" cy="0.38" r="0.7">
 <stop offset="0" stopColor="#3A3E45" />
 <stop offset="1" stopColor="#121316" />
@@ -804,13 +934,13 @@ onClick={handleClick}>
 </defs>
 <g transform={`translate(${PAD},${PAD})`}>
 <rect x="0" y="0" width={w} height={d} rx="14"
-fill={T.board} stroke={T.boardEdge} strokeWidth="4" />
+fill="url(#pbEditor)" stroke={PB.edge} strokeWidth="6" />
 {gridLines.minor.map(([o, v], i) => o === "v"
-? <line key={"m" + i} x1={v} y1="0" x2={v} y2={d} stroke={T.grid} strokeWidth="1" />
-: <line key={"m" + i} x1="0" y1={v} x2={w} y2={v} stroke={T.grid} strokeWidth="1" />)}
+? <line key={"m" + i} x1={v} y1="0" x2={v} y2={d} stroke={PB.line} strokeOpacity="0.18" strokeWidth="1" />
+: <line key={"m" + i} x1="0" y1={v} x2={w} y2={v} stroke={PB.line} strokeOpacity="0.18" strokeWidth="1" />)}
 {gridLines.major.map(([o, v], i) => o === "v"
-? <line key={"M" + i} x1={v} y1="0" x2={v} y2={d} stroke={T.gridMajor} strokeWidth="1.5" />
-: <line key={"M" + i} x1="0" y1={v} x2={w} y2={v} stroke={T.gridMajor} strokeWidth="1.5" />)}
+? <line key={"M" + i} x1={v} y1="0" x2={v} y2={d} stroke={PB.line} strokeOpacity="0.38" strokeWidth="1.5" />
+: <line key={"M" + i} x1="0" y1={v} x2={w} y2={v} stroke={PB.line} strokeOpacity="0.38" strokeWidth="1.5" />)}
 
 <g stroke={T.faint} strokeWidth="2" fill={T.faint} fontFamily={mono} fontSize="34">
 <line x1="0" y1={-45} x2={w} y2={-45} />
@@ -935,6 +1065,42 @@ Quotation details
 <TextField label="Customer address" value={address} onChange={setAddress} placeholder="e.g. 123 Bangna-Trad Rd., Bangkok 10260" />
 </div>
 <TextField label="Prepared by" value={preparedBy} onChange={setPreparedBy} />
+</div>
+
+{/* saved layouts */}
+<div className="mt-4 pt-4 flex flex-col gap-3" style={{ borderTop: `1px solid ${T.line}` }}>
+<div className="flex items-center justify-between">
+<span className="text-xs tracking-widest uppercase" style={{ color: T.dim }}>Saved layouts</span>
+<span className="text-xs" style={{ color: T.accent }}>{savedMsg}</span>
+</div>
+<div className="flex gap-2 items-end">
+<div className="flex-1">
+<TextField label="Name (blank = customer company)" value={saveName} onChange={setSaveName}
+placeholder="e.g. Tri-Wall 5 legs 1100" />
+</div>
+<Btn primary onClick={saveLayout}>Save</Btn>
+</div>
+{saved.length === 0 ? (
+<div className="text-xs" style={{ color: T.faint }}>
+No saved layouts yet. Layout, prices and customer details are saved in this browser.
+</div>
+) : (
+<div className="flex flex-col gap-1.5">
+{saved.map((e) => (
+<div key={e.id} className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs"
+style={{ background: T.panel2, border: `1px solid ${T.line}` }}>
+<div className="flex-1 min-w-0">
+<div className="truncate" style={{ color: T.text }}>{e.name}</div>
+<div style={{ color: T.faint, fontFamily: mono }}>
+{e.w}×{e.d} · {e.legs.length} legs · {e.savedAt.slice(0, 10)}
+</div>
+</div>
+<Btn onClick={() => loadLayout(e)}>Load</Btn>
+<Btn danger onClick={() => deleteLayout(e.id)}>Delete</Btn>
+</div>
+))}
+</div>
+)}
 </div>
 </div>
 
