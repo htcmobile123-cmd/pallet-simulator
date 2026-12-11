@@ -28,8 +28,15 @@ const LEG_SIZE = 120; // leg diameter (mm)
 const LEG_H = 100; // leg height (mm)
 const SNAP = 25;
 const MARGIN = LEG_SIZE / 2 + 20;
-// board must fit within standard particle board sheet 2,440 × 1,220 mm
-const MIN_DIM = 400, MAX_W = 2440, MAX_D = 1220;
+// board size range (W and D) and the only available thickness
+const MIN_W = 1100, MAX_W = 1200, MIN_D = 1100, MAX_D = 1200;
+const BOARD_T = 12;
+/* leg shape (mm) — black conical plastic leg with a flared base ring.
+   LEG_SIZE is the base-ring (footprint) diameter. */
+const LEG_TOP_D = 78; // cone diameter right under the board
+const LEG_CONE_D = 100; // cone diameter just above the base ring
+const LEG_RING_H = 9; // height of the flared base ring
+const LEG_SOCKET_D = 70; // socket hole in the board (seen from the top)
 
 /* leg layout presets: 4 / 5 / 6 / 7 / 8 / 9 legs */
 const PRESETS = {
@@ -254,17 +261,40 @@ transform={`rotate(-90 ${x - 10} ${(y1 + y2) / 2})`}>{text}</text>
 </g>
 );
 
+/* realistic side view of one leg: conical body + flared base ring,
+   with the socket shown as hidden (dashed) lines inside the board */
+const LegSide = ({ cx }) => {
+const top = t * sScale, bot = elevH;
+const sx = scale; // horizontal mm → px
+const rTop = (LEG_TOP_D / 2) * sx, rCone = (LEG_CONE_D / 2) * sx, rBase = (LEG_SIZE / 2) * sx;
+const ringH = LEG_RING_H * sScale;
+const ringTop = bot - ringH;
+const rSock = (LEG_SOCKET_D / 2) * sx;
+const body = `M ${cx - rTop} ${top} L ${cx + rTop} ${top} L ${cx + rCone} ${ringTop} L ${cx - rCone} ${ringTop} Z`;
+const ring = `M ${cx - rCone} ${ringTop}
+C ${cx - rCone - (rBase - rCone) * 0.5} ${ringTop + ringH * 0.15}, ${cx - rBase} ${ringTop + ringH * 0.45}, ${cx - rBase} ${bot - ringH * 0.25}
+L ${cx - rBase} ${bot} L ${cx + rBase} ${bot} L ${cx + rBase} ${bot - ringH * 0.25}
+C ${cx + rBase} ${ringTop + ringH * 0.45}, ${cx + rCone + (rBase - rCone) * 0.5} ${ringTop + ringH * 0.15}, ${cx + rCone} ${ringTop} Z`;
+return (
+<g>
+<path d={body} fill="url(#legBody)" stroke="#0B0C0E" strokeWidth="2" strokeLinejoin="round" />
+{/* soft highlight on the cone */}
+<path d={`M ${cx - rTop * 0.45} ${top + 3} L ${cx - rCone * 0.5} ${ringTop - 2}`}
+stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth={Math.max(3, rTop * 0.18)} strokeLinecap="round" />
+<path d={ring} fill="url(#legRing)" stroke="#0B0C0E" strokeWidth="2" strokeLinejoin="round" />
+{/* socket hole through the board (hidden lines) */}
+<rect x={cx - rSock} y={1.5} width={rSock * 2} height={top - 3}
+fill="#2A2D33" fillOpacity="0.18" stroke={ink} strokeWidth="1.3" strokeDasharray="5 4" />
+</g>
+);
+};
+
 const Elevation = ({ width, positions, title, showHeightDims }) => (
 <g>
 <rect x="0" y="0" width={width} height={t * sScale} fill="#EDEFF3" stroke={ink} strokeWidth="3" />
-{positions.map((p, i) => (
-<rect key={i}
-x={p * scale - (LEG_SIZE * scale) / 2} y={t * sScale}
-width={LEG_SIZE * scale} height={LEG_H * sScale}
-fill="#E7F3EE" stroke={ink} strokeWidth="2.5" />
-))}
 <line x1={-25} y1={elevH} x2={width + 25} y2={elevH}
 stroke={faintInk} strokeWidth="1.5" strokeDasharray="12 8" />
+{positions.map((p, i) => <LegSide key={i} cx={p * scale} />)}
 {showHeightDims && (
 <g>
 <VDim y1={0} y2={t * sScale} x={width + 45} text={`t=${t}`} />
@@ -289,6 +319,24 @@ return (
 <div>
 <svg ref={svgRef} viewBox={`0 0 ${sheetW} ${sheetH}`} className="w-full rounded-xl"
 style={{ background: paper, display: "block" }}>
+<defs>
+<linearGradient id="legBody" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stopColor="#2E3136" />
+<stop offset="0.28" stopColor="#4A4E55" />
+<stop offset="0.6" stopColor="#1C1E22" />
+<stop offset="1" stopColor="#0E0F11" />
+</linearGradient>
+<linearGradient id="legRing" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stopColor="#25282C" />
+<stop offset="0.25" stopColor="#3E4248" />
+<stop offset="0.65" stopColor="#17191C" />
+<stop offset="1" stopColor="#0B0C0E" />
+</linearGradient>
+<radialGradient id="legFoot" cx="0.42" cy="0.4" r="0.65">
+<stop offset="0" stopColor="#3C4046" />
+<stop offset="1" stopColor="#141518" />
+</radialGradient>
+</defs>
 
 <rect x="14" y="14" width={sheetW - 28} height={sheetH - 28}
 fill="none" stroke={ink} strokeWidth="2.5" />
@@ -323,10 +371,16 @@ fill="none" stroke={ink} strokeWidth="2.5" />
 <rect x="0" y="0" width={bvW} height={bvD} fill="none" stroke={ink} strokeWidth="3" />
 {legs.map((l) => (
 <g key={l.id}>
+{/* base ring (footprint) */}
 <circle cx={l.x * scale} cy={l.y * scale} r={(LEG_SIZE * scale) / 2}
-fill="#E7F3EE" stroke={ink} strokeWidth="2" />
-<line x1={l.x * scale - 14} y1={l.y * scale} x2={l.x * scale + 14} y2={l.y * scale} stroke={ink} strokeWidth="1.5" />
-<line x1={l.x * scale} y1={l.y * scale - 14} x2={l.x * scale} y2={l.y * scale + 14} stroke={ink} strokeWidth="1.5" />
+fill="url(#legFoot)" stroke="#0B0C0E" strokeWidth="2" />
+{/* cone body inside the ring */}
+<circle cx={l.x * scale} cy={l.y * scale} r={(LEG_CONE_D * scale) / 2}
+fill="none" stroke="#5A5F68" strokeWidth="1.5" />
+<circle cx={l.x * scale} cy={l.y * scale} r={(LEG_TOP_D * scale) / 2}
+fill="none" stroke="#5A5F68" strokeWidth="1.2" strokeDasharray="4 3" />
+<line x1={l.x * scale - 14} y1={l.y * scale} x2={l.x * scale + 14} y2={l.y * scale} stroke="#E8EAED" strokeWidth="1.5" />
+<line x1={l.x * scale} y1={l.y * scale - 14} x2={l.x * scale} y2={l.y * scale + 14} stroke="#E8EAED" strokeWidth="1.5" />
 </g>
 ))}
 <HDim x1={0} x2={bvW} y={-30} text={`${w.toLocaleString()}`} />
@@ -489,8 +543,8 @@ const [w, setW] = useState(1100);
 const [d, setD] = useState(1100);
 const [wIn, setWIn] = useState("1100");
 const [dIn, setDIn] = useState("1100");
-const [t, setT] = useState(12);
-const [boardPrice, setBoardPrice] = useState("130");
+const t = BOARD_T; // thickness is fixed
+const [boardPrice, setBoardPrice] = useState("135");
 const [legPrice, setLegPrice] = useState("21.5");
 const [profit, setProfit] = useState("30");
 const [moqIn, setMoqIn] = useState("100");
@@ -506,8 +560,8 @@ const [flash, setFlash] = useState(null);
 const svgRef = useRef(null);
 
 const applySize = () => {
-const nw = clamp(Math.round(num(wIn)) || 1100, MIN_DIM, MAX_W);
-const nd = clamp(Math.round(num(dIn)) || 1100, MIN_DIM, MAX_D);
+const nw = clamp(Math.round(num(wIn)) || 1100, MIN_W, MAX_W);
+const nd = clamp(Math.round(num(dIn)) || 1100, MIN_D, MAX_D);
 setW(nw); setD(nd); setWIn(String(nw)); setDIn(String(nd));
 setLegs((ls) => ls.map((l) => ({
 ...l,
@@ -691,9 +745,7 @@ style={{ borderBottom: `1px solid ${T.line}` }}>
 <Btn onClick={applySize}>Apply size</Btn>
 <div className="flex items-center gap-1.5 ml-auto">
 <span className="text-xs" style={{ color: T.dim }}>Thickness</span>
-{[12, 15].map((v) => (
-<Btn key={v} active={t === v} onClick={() => setT(v)}>{v} mm</Btn>
-))}
+<Btn active>{BOARD_T} mm</Btn>
 </div>
 </div>
 
@@ -770,7 +822,7 @@ stroke={active ? "#0C1712" : T.accent} strokeWidth="3" opacity="0.7" />
 
 <p className="mt-3 text-xs leading-relaxed" style={{ color: T.dim }}>
 Tap an empty area to add a leg · tap a leg to select it (edit exact position below) · drag to move.
-Board must fit a standard sheet: W {MIN_DIM}–{MAX_W.toLocaleString()} / D {MIN_DIM}–{MAX_D.toLocaleString()} mm.
+Board size: W {MIN_W.toLocaleString()}–{MAX_W.toLocaleString()} / D {MIN_D.toLocaleString()}–{MAX_D.toLocaleString()} mm · thickness {BOARD_T} mm.
 </p>
 
 {/* selected leg — exact position editor */}
