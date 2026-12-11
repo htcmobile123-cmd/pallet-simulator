@@ -102,6 +102,28 @@ localStorage.setItem("fix3rd_qseq", JSON.stringify({ date: today, seq }));
 return `Q${today}-${String(seq).padStart(3, "0")}`;
 }
 
+/* particle-board look: light beige base with fine wood-chip speckles */
+const PB = { base: "#D8C19C", edge: "#B8996C", line: "#8C6E45" };
+const PB_DOTS = (() => {
+let r = 7;
+const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+const cols = ["#B89868", "#C9AD82", "#E6D5B6", "#A6844F", "#EEE1C7"];
+return Array.from({ length: 70 }, () => ({
+x: rnd(), y: rnd(), r: 0.012 + rnd() * 0.028, c: cols[Math.floor(rnd() * cols.length)],
+}));
+})();
+function ParticlePattern({ id, size }) {
+return (
+<pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
+<rect width={size} height={size} fill={PB.base} />
+{PB_DOTS.map((p, i) => (
+<ellipse key={i} cx={p.x * size} cy={p.y * size} rx={p.r * size} ry={p.r * size * 0.6}
+fill={p.c} opacity="0.85" transform={`rotate(${(i * 47) % 180} ${p.x * size} ${p.y * size})`} />
+))}
+</pattern>
+);
+}
+
 let uid = 0;
 const mkLeg = ([x, y]) => ({ id: ++uid, x, y });
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -306,7 +328,7 @@ fill="#2A2D33" fillOpacity="0.18" stroke={ink} strokeWidth="1.3" strokeDasharray
 
 const Elevation = ({ width, positions, title, showHeightDims }) => (
 <g>
-<rect x="0" y="0" width={width} height={t * sScale} fill="#EDEFF3" stroke={ink} strokeWidth="3" />
+<rect x="0" y="0" width={width} height={t * sScale} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="2.5" />
 <line x1={-25} y1={elevH} x2={width + 25} y2={elevH}
 stroke={faintInk} strokeWidth="1.5" strokeDasharray="12 8" />
 {positions.map((p, i) => <LegSide key={i} cx={p * scale} />)}
@@ -337,6 +359,7 @@ return (
 <svg ref={svgRef} viewBox={`0 0 ${sheetW} ${sheetH}`} className="w-full rounded-xl"
 style={{ background: paper, display: "block" }}>
 <defs>
+<ParticlePattern id="pbSheet" size={26} />
 <linearGradient id="legBody" x1="0" y1="0" x2="1" y2="0">
 <stop offset="0" stopColor="#2E3136" />
 <stop offset="0.28" stopColor="#4A4E55" />
@@ -385,7 +408,7 @@ fill="none" stroke={ink} strokeWidth="2.5" />
 {/* ── BOTTOM VIEW ── */}
 <g transform={`translate(${PADX},${bvY})`}>
 <text x="0" y="-70" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">TECHNICAL DRAWING</text>
-<rect x="0" y="0" width={bvW} height={bvD} fill="none" stroke={ink} strokeWidth="3" />
+<rect x="0" y="0" width={bvW} height={bvD} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="3" />
 {legs.map((l) => (
 <g key={l.id}>
 {/* base ring (footprint) */}
@@ -793,6 +816,7 @@ onPointerCancel={handlePointerUp}
 onMouseLeave={() => setCursor(null)}
 onClick={handleClick}>
 <defs>
+<ParticlePattern id="pbEditor" size={45} />
 <radialGradient id="edLegFoot" cx="0.4" cy="0.38" r="0.7">
 <stop offset="0" stopColor="#3A3E45" />
 <stop offset="1" stopColor="#121316" />
@@ -804,13 +828,13 @@ onClick={handleClick}>
 </defs>
 <g transform={`translate(${PAD},${PAD})`}>
 <rect x="0" y="0" width={w} height={d} rx="14"
-fill={T.board} stroke={T.boardEdge} strokeWidth="4" />
+fill="url(#pbEditor)" stroke={PB.edge} strokeWidth="6" />
 {gridLines.minor.map(([o, v], i) => o === "v"
-? <line key={"m" + i} x1={v} y1="0" x2={v} y2={d} stroke={T.grid} strokeWidth="1" />
-: <line key={"m" + i} x1="0" y1={v} x2={w} y2={v} stroke={T.grid} strokeWidth="1" />)}
+? <line key={"m" + i} x1={v} y1="0" x2={v} y2={d} stroke={PB.line} strokeOpacity="0.18" strokeWidth="1" />
+: <line key={"m" + i} x1="0" y1={v} x2={w} y2={v} stroke={PB.line} strokeOpacity="0.18" strokeWidth="1" />)}
 {gridLines.major.map(([o, v], i) => o === "v"
-? <line key={"M" + i} x1={v} y1="0" x2={v} y2={d} stroke={T.gridMajor} strokeWidth="1.5" />
-: <line key={"M" + i} x1="0" y1={v} x2={w} y2={v} stroke={T.gridMajor} strokeWidth="1.5" />)}
+? <line key={"M" + i} x1={v} y1="0" x2={v} y2={d} stroke={PB.line} strokeOpacity="0.38" strokeWidth="1.5" />
+: <line key={"M" + i} x1="0" y1={v} x2={w} y2={v} stroke={PB.line} strokeOpacity="0.38" strokeWidth="1.5" />)}
 
 <g stroke={T.faint} strokeWidth="2" fill={T.faint} fontFamily={mono} fontSize="34">
 <line x1="0" y1={-45} x2={w} y2={-45} />
