@@ -90,6 +90,18 @@ chunks.forEach((c) => { total.set(c, p); p += c.length; });
 return new Blob([total], { type: "application/pdf" });
 }
 
+/* quotation number: Q<yyyymmdd>-<daily sequence>, counted per device */
+function nextQuotationNo() {
+const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+let seq = 1;
+try {
+const saved = JSON.parse(localStorage.getItem("fix3rd_qseq") || "{}");
+seq = saved.date === today ? saved.seq + 1 : 1;
+localStorage.setItem("fix3rd_qseq", JSON.stringify({ date: today, seq }));
+} catch { /* storage unavailable: fall back to 1 */ }
+return `Q${today}-${String(seq).padStart(3, "0")}`;
+}
+
 let uid = 0;
 const mkLeg = ([x, y]) => ({ id: ++uid, x, y });
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -170,17 +182,20 @@ style={{ background: T.bg, color: T.text, border: `1px solid ${T.line}`, fontFam
 }
 
 /* ═══════════════════ QUOTATION SHEET (English only) ═════════ */
-function QuotationSheet({ w, d, t, legs, unitPrice, moq, shipping, customer, preparedBy }) {
+function QuotationSheet({ qNo, w, d, t, legs, unitPrice, moq, shipping, customer, preparedBy }) {
 const svgRef = useRef(null);
 const n = legs.length;
 const H = LEG_H + t;
-const totalAmount = unitPrice * moq;
+const VAT_RATE = 0.07;
+const subtotal = unitPrice * moq;
+const vat = Math.round(subtotal * VAT_RATE * 100) / 100;
+const totalAmount = subtotal + vat;
+const thb = (v) => v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const issue = new Date();
 const valid = new Date(issue);
 valid.setMonth(valid.getMonth() + 1);
 const fmtDate = (dt) => dt.toISOString().slice(0, 10);
-const qNo = `Q${fmtDate(issue).replace(/-/g, "")}-${String(n).padStart(2, "0")}`;
 
 const scale = 820 / Math.max(w, 820);
 const sScale = Math.max(scale, 0.5);
@@ -196,7 +211,7 @@ const headerH = 360;
 const bvY = headerH;
 const rowY = bvY + bvD + GAP;
 const priceY = rowY + elevH + 150;
-const footerY = priceY + 4 * 58 + 120; // below the price table + notes
+const footerY = priceY + 6 * 58 + 120; // below the price table + notes
 const sheetH = footerY + 250;
 
 const ink = "#1B2430", faintInk = "#8A94A6", paper = "#FAFBFC";
@@ -312,7 +327,9 @@ const priceRows = [
 ["DESCRIPTION", `3RD Pallet ${w.toLocaleString()} × ${d.toLocaleString()} × H${H} mm / ${n} legs`],
 ["MOQ", `${moq.toLocaleString()} pcs`],
 ["UNIT PRICE", `${unitPrice.toLocaleString()} THB / pc ${shipping ? "(incl. shipping)" : "(excl. shipping)"}`],
-["TOTAL AMOUNT", `${totalAmount.toLocaleString()} THB`],
+["SUBTOTAL (excl. VAT)", `${thb(subtotal)} THB`],
+["VAT 7%", `${thb(vat)} THB`],
+["TOTAL (incl. VAT 7%)", `${thb(totalAmount)} THB`],
 ];
 
 return (
@@ -491,7 +508,7 @@ fontSize={last ? 26 : 21} fontWeight={last ? "700" : "500"} {...F}>{v}</text>
 })}
 <g fontFamily={mono} fontSize="15" fill={faintInk}>
 <text x="0" y={priceRows.length * 58 + 32}>
-* Prices exclude VAT 7%. {shipping ? "Shipping cost is included in the unit price." : "Shipping cost is not included."}
+* Unit price excludes VAT 7%. {shipping ? "Shipping cost is included in the unit price." : "Shipping cost is not included."}
 </text>
 <text x="0" y={priceRows.length * 58 + 60}>
 * This quotation is valid for 1 month from the date of issue.
@@ -539,6 +556,7 @@ Drawing scale: reference only
 /* ═══════════════════ MAIN APP ═══════════════════════════════ */
 export default function PalletLegEditor() {
 const [step, setStep] = useState("edit");
+const [qNo, setQNo] = useState("");
 const [w, setW] = useState(1100);
 const [d, setD] = useState(1100);
 const [wIn, setWIn] = useState("1100");
@@ -563,10 +581,12 @@ const applySize = () => {
 const nw = clamp(Math.round(num(wIn)) || 1100, MIN_W, MAX_W);
 const nd = clamp(Math.round(num(dIn)) || 1100, MIN_D, MAX_D);
 setW(nw); setD(nd); setWIn(String(nw)); setDIn(String(nd));
+// keep each leg's distance from its nearest edge (centered legs stay centered)
+const refit = (v, old, nu) => v === old / 2 ? nu / 2 : v < old / 2 ? v : nu - (old - v);
 setLegs((ls) => ls.map((l) => ({
 ...l,
-x: clamp(l.x, MARGIN, nw - MARGIN),
-y: clamp(l.y, MARGIN, nd - MARGIN),
+x: clamp(Math.round(refit(l.x, w, nw)), MARGIN, nw - MARGIN),
+y: clamp(Math.round(refit(l.y, d, nd)), MARGIN, nd - MARGIN),
 })));
 };
 
@@ -726,7 +746,7 @@ FiX3RD · Leg Layout Editor
 <div className="mb-4 flex gap-2">
 <Btn onClick={() => setStep("edit")}>← Back to editor</Btn>
 </div>
-<QuotationSheet w={w} d={d} t={t} legs={legs}
+<QuotationSheet qNo={qNo} w={w} d={d} t={t} legs={legs}
 unitPrice={unitPrice} moq={moq} shipping={shipping}
 customer={{ company, address, contact }}
 preparedBy={preparedBy} />
@@ -772,6 +792,16 @@ onPointerUp={handlePointerUp}
 onPointerCancel={handlePointerUp}
 onMouseLeave={() => setCursor(null)}
 onClick={handleClick}>
+<defs>
+<radialGradient id="edLegFoot" cx="0.4" cy="0.38" r="0.7">
+<stop offset="0" stopColor="#3A3E45" />
+<stop offset="1" stopColor="#121316" />
+</radialGradient>
+<radialGradient id="edLegCone" cx="0.38" cy="0.35" r="0.75">
+<stop offset="0" stopColor="#4A4F57" />
+<stop offset="1" stopColor="#16181B" />
+</radialGradient>
+</defs>
 <g transform={`translate(${PAD},${PAD})`}>
 <rect x="0" y="0" width={w} height={d} rx="14"
 fill={T.board} stroke={T.boardEdge} strokeWidth="4" />
@@ -807,13 +837,16 @@ return (
 <circle cx={l.x} cy={l.y} r={LEG_SIZE / 2 + 16}
 fill="none" stroke={T.accent} strokeWidth="2" strokeDasharray="8 8" opacity="0.6" />
 )}
-<circle cx={l.x} cy={l.y} r={LEG_SIZE / 2}
-fill={active || flash === l.id ? T.accent : "#243D34"}
-stroke={T.accent} strokeWidth="4"
-style={{ transition: "fill .2s" }} />
-<circle cx={l.x} cy={l.y} r="34" fill="none"
-stroke={active ? "#0C1712" : T.accent} strokeWidth="3" opacity="0.7" />
-<circle cx={l.x} cy={l.y} r="8" fill={active ? "#0C1712" : T.accent} />
+{/* base ring */}
+<circle cx={l.x} cy={l.y} r={LEG_SIZE / 2} fill="url(#edLegFoot)"
+stroke={active || flash === l.id ? T.accent : "#6B717C"} strokeWidth={active ? 5 : 3}
+style={{ transition: "stroke .2s" }} />
+{/* cone body */}
+<circle cx={l.x} cy={l.y} r={LEG_CONE_D / 2} fill="url(#edLegCone)" stroke="#0A0B0D" strokeWidth="2" />
+{/* socket in the board */}
+<circle cx={l.x} cy={l.y} r={LEG_SOCKET_D / 2} fill="#0B0C0E" stroke="#8B919B" strokeWidth="3" />
+<circle cx={l.x - 11} cy={l.y} r="9" fill="#24272C" />
+<circle cx={l.x + 11} cy={l.y} r="9" fill="#24272C" />
 </g>
 );
 })}
@@ -989,7 +1022,7 @@ style={{ background: T.panel2, border: `1px solid ${T.line}`, color: T.dim, font
 <div className="flex justify-between"><span>TOTAL HEIGHT</span><span style={{ color: T.text }}>{LEG_H + t} mm</span></div>
 </div>
 
-<button onClick={() => setStep("drawing")}
+<button onClick={() => { setQNo(nextQuotationNo()); setStep("drawing"); }}
 className="w-full py-3 rounded-xl text-sm font-semibold transition-transform active:scale-95"
 style={{ background: T.accent, color: "#0C1712", border: `1px solid ${T.accent}` }}>
 Next — Generate quotation →
