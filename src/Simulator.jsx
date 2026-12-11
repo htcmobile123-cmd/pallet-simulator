@@ -103,15 +103,34 @@ return `Q${today}-${String(seq).padStart(3, "0")}`;
 }
 
 /* particle-board look: light beige base with fine wood-chip speckles */
-const PB = { base: "#D8C19C", edge: "#B8996C", line: "#8C6E45" };
+const PB = { base: "#D3C3A4", edge: "#B39568", line: "#8A6F4A" };
 const PB_DOTS = (() => {
 let r = 7;
 const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-const cols = ["#B89868", "#C9AD82", "#E6D5B6", "#A6844F", "#EEE1C7"];
+const cols = ["#B8A07C", "#C4AE8A", "#E8DCC6", "#9C8160", "#F1E9DA"];
 return Array.from({ length: 70 }, () => ({
 x: rnd(), y: rnd(), r: 0.012 + rnd() * 0.028, c: cols[Math.floor(rnd() * cols.length)],
 }));
 })();
+const EDGE_DOTS = (() => {
+let r = 11;
+const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+const cols = ["#C8975C", "#E2C08E", "#A97A45", "#EBD6B0", "#8E6236", "#F0E2C4"];
+return Array.from({ length: 55 }, () => ({
+x: rnd(), y: rnd(), r: 0.03 + rnd() * 0.06, c: cols[Math.floor(rnd() * cols.length)],
+}));
+})();
+function EdgePattern({ id, size }) {
+return (
+<pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
+<rect width={size} height={size} fill="#D9BC8E" />
+{EDGE_DOTS.map((p, i) => (
+<ellipse key={i} cx={p.x * size} cy={p.y * size} rx={p.r * size} ry={p.r * size * 0.45}
+fill={p.c} transform={`rotate(${(i * 23) % 40 - 20} ${p.x * size} ${p.y * size})`} />
+))}
+</pattern>
+);
+}
 function ParticlePattern({ id, size }) {
 return (
 <pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
@@ -205,60 +224,83 @@ style={{ background: T.bg, color: T.text, border: `1px solid ${T.line}`, fontFam
 
 /* ═══════════════ 3D VIEW (simple axonometric) ═══════════════ */
 function Pallet3D({ w, d, t, legs, maxW, maxH }) {
-// low, front-right viewpoint (like a product photo)
-const XX = 0.9, XY = -0.35, YX = 0.08, YY = 0.22, ZH = 1.0;
 const H = LEG_H + t;
-const k = Math.min(maxW / (w * XX - d * XY), maxH / (w * YX + d * YY + H * ZH));
-const ox = -d * XY * k, oy = H * ZH * k + 4;
-const P = (x, y, z) => [ox + (x * XX + y * XY) * k, oy + (x * YX + y * YY - z * ZH) * k];
-const pts = (...a) => a.map((q) => P(...q).join(",")).join(" ");
-const ell = (r) => [r * Math.hypot(XX, XY) * k, r * Math.hypot(YX, YY) * k]; // circle → ellipse radii
+// perspective camera: front-right, slightly above (like a product photo)
+const yaw = 30 * Math.PI / 180, pitch = 13 * Math.PI / 180;
+const R = 2.6 * Math.max(w, d);
+const tgt = [w / 2, d / 2, H / 2];
+const cam = [tgt[0] + R * Math.cos(pitch) * Math.sin(yaw), tgt[1] + R * Math.cos(pitch) * Math.cos(yaw), tgt[2] + R * Math.sin(pitch)];
+const norm = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
+const f = norm([tgt[0] - cam[0], tgt[1] - cam[1], tgt[2] - cam[2]]);
+const r = norm([-f[1], f[0], 0]);
+const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const raw = (x, y, z) => {
+const v = [x - cam[0], y - cam[1], z - cam[2]];
+const zc = dot(v, f);
+return [dot(v, r) / zc, -dot(v, u) / zc, zc];
+};
+// fit everything into the available box
+const probe = [];
+[0, w].forEach((x) => [0, d].forEach((y) => [0, H].forEach((z) => probe.push(raw(x, y, z)))));
+const minX = Math.min(...probe.map((p) => p[0])), maxX = Math.max(...probe.map((p) => p[0]));
+const minY = Math.min(...probe.map((p) => p[1])), maxY = Math.max(...probe.map((p) => p[1]));
+const sc = Math.min(maxW / (maxX - minX), maxH / (maxY - minY)) * 0.96;
+const offX = (maxW - (maxX - minX) * sc) / 2;
+const P = (x, y, z) => { const q = raw(x, y, z); return [offX + (q[0] - minX) * sc, 4 + (q[1] - minY) * sc]; };
+const poly = (arr) => arr.map((q) => q.map((c) => c.toFixed(1)).join(",")).join(" ");
+const circle = (cx, cy, z, rad, n = 36) =>
+Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return P(cx + rad * Math.cos(a), cy + rad * Math.sin(a), z); });
+const hull = (pts) => {
+const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+const lo = [], up = [];
+for (const p of s) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+for (const p of s.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+return lo.slice(0, -1).concat(up.slice(0, -1));
+};
+const depth = (x, y, z) => raw(x, y, z)[2];
+const sorted = [...legs].sort((a, b) => depth(b.x, b.y, 0) - depth(a.x, a.y, 0)); // far → near
 
-const rTop = ell(LEG_TOP_D / 2), rCone = ell(LEG_CONE_D / 2), rBase = ell(LEG_SIZE / 2), rSock = ell(LEG_SOCKET_D / 2);
-const sorted = [...legs].sort((a, b) => (a.x * YX + a.y * YY) - (b.x * YX + b.y * YY)); // back → front
+// which board side faces can the camera see
+const faces = [
+{ key: "front", n: [0, 1, 0], c: [[0, d, H], [w, d, H], [w, d, LEG_H], [0, d, LEG_H]], shade: 0.10 },
+{ key: "right", n: [1, 0, 0], c: [[w, 0, H], [w, d, H], [w, d, LEG_H], [w, 0, LEG_H]], shade: 0.24 },
+{ key: "left", n: [-1, 0, 0], c: [[0, 0, H], [0, d, H], [0, d, LEG_H], [0, 0, LEG_H]], shade: 0.24 },
+{ key: "back", n: [0, -1, 0], c: [[0, 0, H], [w, 0, H], [w, 0, LEG_H], [0, 0, LEG_H]], shade: 0.10 },
+].filter((fc) => dot(fc.n, [cam[0] - fc.c[0][0], cam[1] - fc.c[0][1], cam[2] - fc.c[0][2]]) > 0);
 
 return (
 <g>
-{/* ground shadow */}
-{sorted.map((l) => {
-const [gx, gy] = P(l.x, l.y, 0);
-return <ellipse key={"s" + l.id} cx={gx + 4} cy={gy + 2} rx={rBase[0] * 1.25} ry={rBase[1] * 1.4} fill="#1B2430" opacity="0.12" />;
-})}
-{/* legs */}
-{sorted.map((l) => {
-const [cx, yTop] = P(l.x, l.y, LEG_H);
-const [, yRing] = P(l.x, l.y, LEG_RING_H);
-const [, yGround] = P(l.x, l.y, 0);
-const body = `M ${cx - rTop[0]} ${yTop} L ${cx - rCone[0]} ${yRing}
-A ${rCone[0]} ${rCone[1]} 0 0 0 ${cx + rCone[0]} ${yRing}
-L ${cx + rTop[0]} ${yTop} A ${rTop[0]} ${rTop[1]} 0 0 0 ${cx - rTop[0]} ${yTop} Z`;
-const ring = `M ${cx - rCone[0]} ${yRing} L ${cx - rBase[0]} ${yGround - 1}
-A ${rBase[0]} ${rBase[1]} 0 0 0 ${cx + rBase[0]} ${yGround - 1}
-L ${cx + rCone[0]} ${yRing} A ${rCone[0]} ${rCone[1]} 0 0 1 ${cx - rCone[0]} ${yRing} Z`;
-return (
+{sorted.map((l) => (
+<polygon key={"s" + l.id} points={poly(circle(l.x + 10, l.y + 10, 0, LEG_SIZE * 0.62))} fill="#1B2430" opacity="0.16" />
+))}
+{/* legs: flared base ring + conical body, exactly under each socket */}
+{sorted.map((l) => (
 <g key={l.id}>
-<path d={ring} fill="url(#legRing)" stroke="#0B0C0E" strokeWidth="1.2" />
-<path d={body} fill="url(#legBody)" stroke="#0B0C0E" strokeWidth="1.2" />
+<polygon points={poly(hull([...circle(l.x, l.y, 0, LEG_SIZE / 2), ...circle(l.x, l.y, LEG_RING_H, LEG_CONE_D / 2 + 3)]))}
+fill="url(#legRing)" stroke="#0B0C0E" strokeWidth="1" strokeLinejoin="round" />
+<polygon points={poly(hull([...circle(l.x, l.y, LEG_RING_H, LEG_CONE_D / 2), ...circle(l.x, l.y, LEG_H, LEG_TOP_D / 2)]))}
+fill="url(#legBody)" stroke="#0B0C0E" strokeWidth="1" strokeLinejoin="round" />
 </g>
-);
-})}
-{/* board: right face, front face, top */}
-<polygon points={pts([w, 0, H], [w, d, H], [w, d, LEG_H], [w, 0, LEG_H])} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1" />
-<polygon points={pts([w, 0, H], [w, d, H], [w, d, LEG_H], [w, 0, LEG_H])} fill="#5A3E1E" opacity="0.28" />
-<polygon points={pts([0, d, H], [w, d, H], [w, d, LEG_H], [0, d, LEG_H])} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1" />
-<polygon points={pts([0, d, H], [w, d, H], [w, d, LEG_H], [0, d, LEG_H])} fill="#5A3E1E" opacity="0.15" />
-<polygon points={pts([0, 0, H], [w, 0, H], [w, d, H], [0, d, H])} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1.5" strokeLinejoin="round" />
-{/* sockets seen on the board top */}
-{sorted.map((l) => {
-const [cx, cy] = P(l.x, l.y, H);
-return (
+))}
+{/* board edges (show the chip core) and top */}
+{faces.map((fc) => (
+<g key={fc.key}>
+<polygon points={poly(fc.c.map((q) => P(...q)))} fill="url(#pbEdge)" stroke={PB.line} strokeWidth="0.8" />
+<polygon points={poly(fc.c.map((q) => P(...q)))} fill="#4A3418" opacity={fc.shade} />
+</g>
+))}
+<polygon points={poly([P(0, 0, H), P(w, 0, H), P(w, d, H), P(0, d, H)])}
+fill="url(#pbSheet)" stroke={PB.line} strokeWidth="1.2" strokeLinejoin="round" />
+{/* sockets in the board top */}
+{sorted.map((l) => (
 <g key={"k" + l.id}>
-<ellipse cx={cx} cy={cy} rx={rSock[0] * 1.12} ry={rSock[1] * 1.12} fill="#2A2D33" />
-<ellipse cx={cx} cy={cy} rx={rSock[0]} ry={rSock[1]} fill="#0B0C0E" stroke="#6B717C" strokeWidth="1" />
-<ellipse cx={cx} cy={cy + rSock[1] * 0.25} rx={rSock[0] * 0.75} ry={rSock[1] * 0.6} fill="#1C1E22" />
+<polygon points={poly(circle(l.x, l.y, H, LEG_SOCKET_D / 2 + 6))} fill="#2A2D33" />
+<polygon points={poly(circle(l.x, l.y, H, LEG_SOCKET_D / 2))} fill="#0B0C0E" stroke="#6B717C" strokeWidth="0.8" />
+<polygon points={poly(circle(l.x, l.y + 6, H, LEG_SOCKET_D / 2 - 10))} fill="#1E2024" />
 </g>
-);
-})}
+))}
 </g>
 );
 }
@@ -420,6 +462,7 @@ return (
 style={{ background: paper, display: "block" }}>
 <defs>
 <ParticlePattern id="pbSheet" size={26} />
+<EdgePattern id="pbEdge" size={16} />
 <linearGradient id="legBody" x1="0" y1="0" x2="1" y2="0">
 <stop offset="0" stopColor="#2E3136" />
 <stop offset="0.28" stopColor="#4A4E55" />
