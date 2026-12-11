@@ -327,16 +327,17 @@ const bvW = w * scale, bvD = d * scale;
 const svW = d * scale;
 const elevH = t * sScale + LEG_H * sScale;
 
-const PADX = 120, COLGAP = 170, GAP = 240;
-const tableW = 330;
-const rightCol = Math.max(tableW, svW + 130);
+const PADX = 120, COLGAP = 170, GAP = 280;
+const SROW = 76, PROW = 72; // spec / price table row heights
+const rightCol = Math.max(880, svW + 130);
+const tableW = rightCol; // spec table: 2 columns × 3 rows
 const sheetW = Math.max(PADX * 2 + bvW + COLGAP + rightCol, 1620);
-const headerH = 360;
+const headerH = 430;
 const bvY = headerH;
 const rowY = bvY + bvD + GAP;
-const priceY = rowY + elevH + 150;
-const footerY = priceY + 6 * 58 + 120; // below the price table + notes
-const sheetH = footerY + 250;
+const priceY = rowY + elevH + 190;
+const footerY = priceY + 6 * PROW + 150; // below the price table + notes
+const sheetH = footerY + 390;
 
 const ink = "#1B2430", faintInk = "#8A94A6", paper = "#FAFBFC";
 const dimStroke = { stroke: faintInk, strokeWidth: 1.5 };
@@ -387,7 +388,7 @@ const HDim = ({ x1, x2, y, text }) => (
 <line x1={x1} y1={y} x2={x2} y2={y} {...dimStroke} />
 <line x1={x1} y1={y - 7} x2={x1} y2={y + 7} {...dimStroke} />
 <line x1={x2} y1={y - 7} x2={x2} y2={y + 7} {...dimStroke} />
-<text x={(x1 + x2) / 2} y={y - 8} textAnchor="middle" fontSize="20" {...F}>{text}</text>
+<text x={(x1 + x2) / 2} y={y - 10} textAnchor="middle" fontSize="27" {...F}>{text}</text>
 </g>
 );
 const VDim = ({ y1, y2, x, text }) => (
@@ -395,8 +396,8 @@ const VDim = ({ y1, y2, x, text }) => (
 <line x1={x} y1={y1} x2={x} y2={y2} {...dimStroke} />
 <line x1={x - 7} y1={y1} x2={x + 7} y2={y1} {...dimStroke} />
 <line x1={x - 7} y1={y2} x2={x + 7} y2={y2} {...dimStroke} />
-<text x={x - 10} y={(y1 + y2) / 2} textAnchor="middle" fontSize="20" {...F}
-transform={`rotate(-90 ${x - 10} ${(y1 + y2) / 2})`}>{text}</text>
+<text x={x - 12} y={(y1 + y2) / 2} textAnchor="middle" fontSize="27" {...F}
+transform={`rotate(-90 ${x - 12} ${(y1 + y2) / 2})`}>{text}</text>
 </g>
 );
 
@@ -441,7 +442,7 @@ stroke={faintInk} strokeWidth="1.5" strokeDasharray="12 8" />
 </g>
 )}
 <VDim y1={0} y2={elevH} x={-55} text={`H=${H}`} />
-<text x={width / 2} y={elevH + 45} textAnchor="middle" fontSize="19" fontWeight="600" {...F}>
+<text x={width / 2} y={elevH + 60} textAnchor="middle" fontSize="27" fontWeight="700" {...F}>
 {title}
 </text>
 </g>
@@ -485,32 +486,32 @@ style={{ background: paper, display: "block" }}>
 fill="none" stroke={ink} strokeWidth="2.5" />
 
 {/* ── Header ── */}
-<text x={PADX} y={80} fontSize="44" fontWeight="700" letterSpacing="6" {...F}>QUOTATION</text>
-<text x={PADX} y={112} fontSize="17" fill={faintInk} fontFamily={mono}>
+<text x={PADX} y={92} fontSize="60" fontWeight="700" letterSpacing="6" {...F}>QUOTATION</text>
+<text x={PADX} y={134} fontSize="24" fill={faintInk} fontFamily={mono}>
 3RD Pallet — Custom Layout · unit: mm
 </text>
 
-<g fontFamily={mono} fontSize="16" fill={ink}>
-<text x={sheetW - PADX} y={60} textAnchor="end">Quotation No: {qNo}</text>
-<text x={sheetW - PADX} y={88} textAnchor="end">Date of Issue: {fmtDate(issue)}</text>
-<text x={sheetW - PADX} y={116} textAnchor="end" fontWeight="700">Valid Until: {fmtDate(valid)}</text>
+<g fontFamily={mono} fontSize="24" fill={ink}>
+<text x={sheetW - PADX} y={62} textAnchor="end">Quotation No: {qNo}</text>
+<text x={sheetW - PADX} y={98} textAnchor="end">Date of Issue: {fmtDate(issue)}</text>
+<text x={sheetW - PADX} y={134} textAnchor="end" fontWeight="700">Valid Until: {fmtDate(valid)}</text>
 </g>
 
 {/* ── Customer block ── */}
-<g transform={`translate(${PADX},150)`}>
+<g transform={`translate(${PADX},170)`}>
 <line x1="0" y1="0" x2={sheetW - PADX * 2} y2="0" stroke={ink} strokeWidth="1.5" />
-<text x="0" y="34" fontSize="14" fill={faintInk} fontFamily={mono}>TO:</text>
-<text x="60" y="34" fontSize="22" fontWeight="700" {...F}>{customer.company || "—"}</text>
-<text x="60" y="62" fontSize="16" fill={ink} fontFamily={mono}>{customer.address || ""}</text>
-<text x="60" y="90" fontSize="16" fill={ink} fontFamily={mono}>
+<text x="0" y="44" fontSize="21" fill={faintInk} fontFamily={mono}>TO:</text>
+<text x="80" y="44" fontSize="32" fontWeight="700" {...F}>{customer.company || "—"}</text>
+<text x="80" y="82" fontSize="23" fill={ink} fontFamily={mono}>{customer.address || ""}</text>
+<text x="80" y="116" fontSize="23" fill={ink} fontFamily={mono}>
 {customer.contact ? `Attn: ${customer.contact}` : ""}
 </text>
-<line x1="0" y1="110" x2={sheetW - PADX * 2} y2="110" stroke={ink} strokeWidth="1.5" />
+<line x1="0" y1="140" x2={sheetW - PADX * 2} y2="140" stroke={ink} strokeWidth="1.5" />
 </g>
 
 {/* ── BOTTOM VIEW ── */}
 <g transform={`translate(${PADX},${bvY})`}>
-<text x="0" y="-70" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">TECHNICAL DRAWING</text>
+<text x="0" y="-80" fontSize="21" fontFamily={mono} fill={faintInk} letterSpacing="2">TECHNICAL DRAWING</text>
 <rect x="0" y="0" width={bvW} height={bvD} fill="url(#pbSheet)" stroke={PB.line} strokeWidth="3" />
 {legs.map((l) => (
 <g key={l.id}>
@@ -536,13 +537,13 @@ return pts.slice(0, -1).map((p, i) => {
 const a = p * scale, b = pts[i + 1] * scale;
 const mm = pts[i + 1] - p;
 if (mm <= 0) return null;
-const fs = b - a < 75 ? 13 : 17;
+const fs = b - a < 75 ? 18 : 23;
 return (
 <g key={"cx" + i}>
-<line x1={a} y1={bvD + 45} x2={b} y2={bvD + 45} {...dimStroke} />
-<line x1={a} y1={bvD + 38} x2={a} y2={bvD + 52} {...dimStroke} />
-<line x1={b} y1={bvD + 38} x2={b} y2={bvD + 52} {...dimStroke} />
-<text x={(a + b) / 2} y={bvD + 38} textAnchor="middle" fontSize={fs} {...F}>{mm}</text>
+<line x1={a} y1={bvD + 50} x2={b} y2={bvD + 50} {...dimStroke} />
+<line x1={a} y1={bvD + 43} x2={a} y2={bvD + 57} {...dimStroke} />
+<line x1={b} y1={bvD + 43} x2={b} y2={bvD + 57} {...dimStroke} />
+<text x={(a + b) / 2} y={bvD + 42} textAnchor="middle" fontSize={fs} {...F}>{mm}</text>
 </g>
 );
 });
@@ -560,7 +561,7 @@ return pts.slice(0, -1).map((p, i) => {
 const a = p * scale, b = pts[i + 1] * scale;
 const mm = pts[i + 1] - p;
 if (mm <= 0) return null;
-const fs = b - a < 75 ? 13 : 17;
+const fs = b - a < 75 ? 18 : 23;
 return (
 <g key={"cy" + i}>
 <line x1={bvW + 45} y1={a} x2={bvW + 45} y2={b} {...dimStroke} />
@@ -577,17 +578,17 @@ transform={`rotate(-90 ${bvW + 35} ${(a + b) / 2})`}>{mm}</text>
 stroke={faintInk} strokeWidth="1" strokeDasharray="4 4" />
 ))}
 
-<text x={bvW / 2} y={bvD + 100} textAnchor="middle" fontSize="19" fontWeight="600" {...F}>
+<text x={bvW / 2} y={bvD + 112} textAnchor="middle" fontSize="27" fontWeight="700" {...F}>
 BOTTOM VIEW
 </text>
-<text x={bvW / 2} y={bvD + 128} textAnchor="middle" fontSize="13" fill={faintInk} fontFamily={mono}>
+<text x={bvW / 2} y={bvD + 146} textAnchor="middle" fontSize="19" fill={faintInk} fontFamily={mono}>
 * Leg positions dimensioned to leg centers
 </text>
 </g>
 
 {/* ── SPEC TABLE ── */}
 <g transform={`translate(${PADX + bvW + COLGAP},${bvY})`}>
-<text x="0" y="-16" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">SPECIFICATIONS</text>
+<text x="0" y="-18" fontSize="21" fontFamily={mono} fill={faintInk} letterSpacing="2">SPECIFICATIONS</text>
 {[
 ["BOARD SIZE", `${w.toLocaleString()} × ${d.toLocaleString()} mm`],
 ["BOARD THICKNESS", `${t} mm`],
@@ -595,21 +596,21 @@ BOTTOM VIEW
 ["TOTAL HEIGHT", `${H} mm`],
 ["LEGS (QTY)", `${n} pcs`],
 ].map(([k, v], i) => (
-<g key={k} transform={`translate(0,${i * 58})`}>
-<rect x="0" y="0" width={tableW} height="58" fill={i % 2 ? "#F2F5F8" : "none"}
+<g key={k} transform={`translate(${(i % 2) * (tableW / 2)},${Math.floor(i / 2) * SROW})`}>
+<rect x="0" y="0" width={tableW / 2} height={SROW} fill={Math.floor(i / 2) % 2 ? "#F2F5F8" : "none"}
 stroke={ink} strokeWidth="1.5" />
-<text x="14" y="22" fontSize="13" fill={faintInk} fontFamily={mono} letterSpacing="1">{k}</text>
-<text x="14" y="47" fontSize="22" fontWeight="600" {...F}>{v}</text>
+<text x="16" y="28" fontSize="18" fill={faintInk} fontFamily={mono} letterSpacing="1">{k}</text>
+<text x="16" y="62" fontSize="30" fontWeight="600" {...F}>{v}</text>
 </g>
 ))}
 </g>
 
 {/* ── 3D VIEW (reference image) ── */}
-<g transform={`translate(${PADX + bvW + COLGAP},${bvY + 5 * 58 + 70})`}>
-<text x="0" y="-16" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">3D VIEW</text>
+<g transform={`translate(${PADX + bvW + COLGAP},${bvY + 3 * SROW + 80})`}>
+<text x="0" y="-18" fontSize="21" fontFamily={mono} fill={faintInk} letterSpacing="2">3D VIEW</text>
 <Pallet3D w={w} d={d} t={t} legs={legs}
-maxW={sheetW - PADX - (PADX + bvW + COLGAP)} maxH={bvD - 5 * 58 - 110} />
-<text x="0" y={bvD - 5 * 58 - 70} fontSize="13" fill={faintInk} fontFamily={mono}>
+maxW={sheetW - PADX - (PADX + bvW + COLGAP)} maxH={bvD - 3 * SROW - 130} />
+<text x="0" y={bvD - 3 * SROW - 80} fontSize="19" fill={faintInk} fontFamily={mono}>
 * Illustration for reference only
 </text>
 </g>
@@ -624,29 +625,29 @@ maxW={sheetW - PADX - (PADX + bvW + COLGAP)} maxH={bvD - 5 * 58 - 110} />
 
 {/* ── PRICE TABLE ── */}
 <g transform={`translate(${PADX},${priceY})`}>
-<text x="0" y="-16" fontSize="15" fontFamily={mono} fill={faintInk} letterSpacing="2">PRICE</text>
+<text x="0" y="-18" fontSize="21" fontFamily={mono} fill={faintInk} letterSpacing="2">PRICE</text>
 {priceRows.map(([k, v], i, arr) => {
 const last = i === arr.length - 1;
 const rowW = sheetW - PADX * 2;
 return (
-<g key={k} transform={`translate(0,${i * 58})`}>
-<rect x="0" y="0" width={rowW} height="58"
+<g key={k} transform={`translate(0,${i * PROW})`}>
+<rect x="0" y="0" width={rowW} height={PROW}
 fill={last ? "#E7F3EE" : i % 2 ? "#F2F5F8" : "none"} stroke={ink} strokeWidth="1.5" />
-<text x="16" y="37" fontSize="16" fill={faintInk} fontFamily={mono} letterSpacing="1">{k}</text>
+<text x="20" y="46" fontSize="21" fill={faintInk} fontFamily={mono} letterSpacing="1">{k}</text>
 {i === 0 ? (
-<text x="300" y="38" fontSize="21" fontWeight="500" {...F}>{v}</text>
+<text x="400" y="47" fontSize="28" fontWeight="500" {...F}>{v}</text>
 ) : (
-<text x={rowW - 20} y="38" textAnchor="end"
-fontSize={last ? 26 : 21} fontWeight={last ? "700" : "500"} {...F}>{v}</text>
+<text x={rowW - 24} y="48" textAnchor="end"
+fontSize={last ? 36 : 28} fontWeight={last ? "700" : "500"} {...F}>{v}</text>
 )}
 </g>
 );
 })}
-<g fontFamily={mono} fontSize="15" fill={faintInk}>
-<text x="0" y={priceRows.length * 58 + 32}>
+<g fontFamily={mono} fontSize="21" fill={faintInk}>
+<text x="0" y={priceRows.length * PROW + 40}>
 * Unit price excludes VAT 7%. {shipping ? "Shipping cost is included in the unit price." : "Shipping cost is not included."}
 </text>
-<text x="0" y={priceRows.length * 58 + 60}>
+<text x="0" y={priceRows.length * PROW + 74}>
 * This quotation is valid for 1 month from the date of issue.
 </text>
 </g>
@@ -657,25 +658,25 @@ fontSize={last ? 26 : 21} fontWeight={last ? "700" : "500"} {...F}>{v}</text>
 <line x1="0" y1="0" x2={sheetW - PADX * 2} y2="0" stroke={ink} strokeWidth="1.5" />
 
 {/* left: full company block */}
-<text x="0" y="38" fontSize="20" fontWeight="700" {...F}>FiX3RD Co., Ltd.</text>
-<g fontFamily={mono} fontSize="14" fill={ink}>
-<text x="0" y="68">Head Office: 333/14, Moo 2, Racha Thewa Subdistrict, Bang Phli District, Samut Prakan Province.</text>
-<text x="0" y="94">Branch Office: No. 168/29, Soi Chonburi-Ban Bueng 1, Chonburi-Ban Bueng Road, Ban Bueng Subdistrict, Ban Bueng District, Chonburi Province.</text>
-<text x="0" y="120">Tax ID: 0205568056071 · Tel: 081-444-5023 · Line ID: chiharu_ito</text>
-<text x="0" y="146">Email: mk@carry.in.th / chiharuito@hotmail.com · URL: www.fix3rd.com</text>
+<text x="0" y="46" fontSize="30" fontWeight="700" {...F}>FiX3RD Co., Ltd.</text>
+<g fontFamily={mono} fontSize="20" fill={ink}>
+<text x="0" y="86">Head Office: 333/14, Moo 2, Racha Thewa Subdistrict, Bang Phli District, Samut Prakan Province.</text>
+<text x="0" y="118">Branch Office: No. 168/29, Soi Chonburi-Ban Bueng 1, Chonburi-Ban Bueng Road, Ban Bueng Subdistrict, Ban Bueng District, Chonburi Province.</text>
+<text x="0" y="150">Tax ID: 0205568056071 · Tel: 081-444-5023 · Line ID: chiharu_ito</text>
+<text x="0" y="182">Email: mk@carry.in.th / chiharuito@hotmail.com · URL: www.fix3rd.com</text>
 </g>
 
 {/* right: prepared by */}
-<g transform={`translate(${sheetW - PADX * 2},0)`}>
-<text x="0" y="38" textAnchor="end" fontSize="16" fontFamily={mono} fill={faintInk}>Prepared by</text>
-<text x="0" y="68" textAnchor="end" fontSize="20" fontWeight="700" {...F}>{preparedBy || "—"}</text>
-<line x1="-320" y1="86" x2="0" y2="86" stroke={faintInk} strokeWidth="1.5" />
-<text x="0" y="110" textAnchor="end" fontSize="13" fontFamily={mono} fill={faintInk}>
+<g transform={`translate(${sheetW - PADX * 2},200)`}>
+<text x="0" y="38" textAnchor="end" fontSize="21" fontFamily={mono} fill={faintInk}>Prepared by</text>
+<text x="0" y="78" textAnchor="end" fontSize="30" fontWeight="700" {...F}>{preparedBy || "—"}</text>
+<line x1="-400" y1="98" x2="0" y2="98" stroke={faintInk} strokeWidth="1.5" />
+<text x="0" y="126" textAnchor="end" fontSize="18" fontFamily={mono} fill={faintInk}>
 Authorized signature
 </text>
 </g>
 
-<text x="0" y="186" fontSize="12" fontFamily={mono} fill={faintInk}>
+<text x="0" y="300" fontSize="17" fontFamily={mono} fill={faintInk}>
 Drawing scale: reference only
 </text>
 </g>
